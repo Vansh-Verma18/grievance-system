@@ -1,3 +1,4 @@
+const path = require('path');
 const express = require('express');
 const mongoose = require('mongoose');
 const cors = require('cors');
@@ -8,12 +9,23 @@ const grievanceRoutes = require('./routes/grievances');
 
 const app = express();
 
+// Validate required env vars early
+if (!process.env.MONGO_URI) {
+  console.error('❌ Missing MONGO_URI environment variable');
+  process.exit(1);
+}
+if (!process.env.JWT_SECRET) {
+  console.error('❌ Missing JWT_SECRET environment variable');
+  process.exit(1);
+}
+
 // Middleware
 app.use(cors({
-  origin: process.env.CLIENT_URL || 'http://localhost:5173',
+  origin: process.env.CLIENT_URL || true,
   credentials: true
 }));
 app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
 
 // Health check
 app.get('/', (req, res) => {
@@ -23,6 +35,16 @@ app.get('/', (req, res) => {
 // Routes
 app.use('/api', authRoutes);
 app.use('/api/grievances', grievanceRoutes);
+
+// Serve client build in production
+if (process.env.NODE_ENV === 'production') {
+  const clientBuildPath = path.join(__dirname, '../client/dist');
+  app.use(express.static(clientBuildPath));
+
+  app.get('*', (req, res) => {
+    res.sendFile(path.join(clientBuildPath, 'index.html'));
+  });
+}
 
 // Global error handler
 app.use((err, req, res, next) => {
